@@ -15,10 +15,11 @@ impl WMEngine {
         effects: &mut Vec<BackendEffect>,
     ) -> EventResult {
         let under = self.window_at(pos);
-        match &mut self.state {
+
+        match self.state.clone() {
             WMState::Normal { active_window } => {
                 if let Some(under) = under {
-                    if active_window.is_none() || under != active_window.clone().unwrap() {
+                    if active_window.as_ref() != Some(&under) {
                         self.normal_state_under_cursor(effects);
                     }
                 }
@@ -40,10 +41,7 @@ impl WMEngine {
                 EventResult::forwarded(std::mem::take(effects))
             }
             WMState::WindowSelected { window, .. } => {
-                let current_window = window.clone();
-                let win_rect = self
-                    .get_window_geometry(&current_window)
-                    .unwrap_or_default();
+                let win_rect = self.get_window_geometry(&window).unwrap_or_default();
                 let buttons = get_action_buttons(win_rect);
                 let mut new_button = None;
                 for (action, rect) in buttons {
@@ -55,7 +53,7 @@ impl WMEngine {
                 let mut new_window = None;
                 if new_button.is_none() {
                     for other in &self.visible_windows {
-                        if *other != current_window {
+                        if *other != window {
                             if let Some(rect) = self.get_window_geometry(other) {
                                 if rect.contains(pos) {
                                     new_window = Some(other.clone());
@@ -65,45 +63,18 @@ impl WMEngine {
                         }
                     }
                 }
-                if let WMState::WindowSelected {
-                    hovered_window,
-                    hovered_button,
-                    ..
-                } = &mut self.state
-                {
-                    *hovered_button = new_button;
-                    *hovered_window = new_window;
-                }
-
+                self.state = WMState::WindowSelected {
+                    window,
+                    hovered_window: new_window,
+                    hovered_button: new_button,
+                };
                 EventResult::consumed(std::mem::take(effects))
             }
-            WMState::StashOpened { mouse_area } => {
-                let layout = calculate_stash_layout(self.screen_size, self.stashed_windows.len());
 
-                *mouse_area = if layout.restore_all.contains(pos) {
-                    StashArea::RestoreAll
-                } else if layout.close_all.contains(pos) {
-                    StashArea::CloseAll
-                } else {
-                    let mut found = None;
-                    for (win, preview) in self.stashed_windows.iter().zip(layout.previews.iter()) {
-                        if preview.close_button.contains(pos) {
-                            found = Some(StashArea::PreviewClose(win.clone()));
-                            break;
-                        } else if preview.main_rect.contains(pos) {
-                            found = Some(StashArea::Preview(win.clone()));
-                            break;
-                        }
-                    }
-                    if let Some(f) = found {
-                        f
-                    } else if layout.main_rect.contains(pos) {
-                        StashArea::Background
-                    } else {
-                        StashArea::Outside
-                    }
+            WMState::StashOpened { .. } => {
+                self.state = WMState::StashOpened {
+                    mouse_area: self.stash_area_at(pos),
                 };
-
                 EventResult::consumed(std::mem::take(effects))
             }
         }

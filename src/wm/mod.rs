@@ -204,8 +204,16 @@ impl WMEngine {
             .filter(|w| w != &window)
             .collect();
         for other in others {
+            self.stashed_windows.push(other.clone());
+            let stash_layout = calculate_stash_layout(self.screen_size, self.stashed_windows.len());
+            let mut size = stash_layout.previews.last().unwrap().preview_rect.size;
+            size.w *= 2;
+            size.h *= 2;
+            effects.push(BackendEffect::SetWindowSize {
+                window: other.clone(),
+                size,
+            });
             effects.push(BackendEffect::UnmapWindow(other.clone()));
-            self.stashed_windows.push(other);
         }
         self.visible_windows = vec![window.clone()];
         self.recompute_layout(effects);
@@ -254,6 +262,8 @@ impl WMEngine {
         effects.push(BackendEffect::SetFocus(Some(window)));
         if self.stashed_windows.is_empty() {
             self.toggle_stash(effects);
+        } else {
+            self.update_stash_under_cursor();
         }
     }
     pub fn close_stashed(&mut self, window: WindowElement, effects: &mut Vec<BackendEffect>) {
@@ -261,6 +271,8 @@ impl WMEngine {
         effects.push(BackendEffect::CloseWindow(window));
         if self.stashed_windows.is_empty() {
             self.toggle_stash(effects);
+        } else {
+            self.update_stash_under_cursor();
         }
     }
     pub fn restore_all_stashed(&mut self, effects: &mut Vec<BackendEffect>) {
@@ -334,6 +346,39 @@ impl WMEngine {
             self.last_pointer_pos = center;
             self.rebound.reset();
             effects.push(BackendEffect::SetPointerLocation(center));
+        }
+    }
+
+    pub fn stash_area_at(&self, pos: Point<i32, Logical>) -> StashArea {
+        let layout = calculate_stash_layout(self.screen_size, self.stashed_windows.len());
+        if layout.restore_all.contains(pos) {
+            StashArea::RestoreAll
+        } else if layout.close_all.contains(pos) {
+            StashArea::CloseAll
+        } else {
+            let mut found = None;
+            for (win, preview) in self.stashed_windows.iter().zip(layout.previews.iter()) {
+                if preview.close_button.contains(pos) {
+                    found = Some(StashArea::PreviewClose(win.clone()));
+                    break;
+                } else if preview.main_rect.contains(pos) {
+                    found = Some(StashArea::Preview(win.clone()));
+                    break;
+                }
+            }
+            if let Some(f) = found {
+                f
+            } else if layout.main_rect.contains(pos) {
+                StashArea::Background
+            } else {
+                StashArea::Outside
+            }
+        }
+    }
+    pub fn update_stash_under_cursor(&mut self) {
+        if matches!(self.state, WMState::StashOpened { .. }) {
+            let area = self.stash_area_at(self.last_pointer_pos);
+            self.state = WMState::StashOpened { mouse_area: area };
         }
     }
 

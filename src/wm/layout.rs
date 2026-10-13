@@ -143,58 +143,61 @@ impl StashLayout {
 }
 
 pub fn calculate_stash_layout(screen: Size<i32, Logical>, count: usize) -> StashLayout {
-    let padding = 16;
+    let pad = 16;
     let gap = 16;
-    let bottom_margin = 48;
-    let preview_size = Size::from(PREVIEW_SIZE);
+    let size = Size::from(PREVIEW_SIZE);
+    let close_size = Size::new(20, 20);
 
-    let main_w = if count > 0 {
-        (count as i32 * preview_size.w) + ((count as i32 - 1) * gap) + padding * 2
+    let max_cols = (((screen.w - 96 + gap) / (size.w + gap)) as usize).max(1);
+    let max_rows = (((screen.h - 216 + gap) / (size.h + gap)) as usize).max(1);
+    let visible = count.min(max_cols * max_rows);
+
+    let (cols, rows) = if visible <= max_cols {
+        (visible, 1)
+    } else {
+        let r = (visible + max_cols - 1) / max_cols;
+        (((visible + r - 1) / r).min(max_cols), r)
+    };
+
+    let main_w = if cols > 0 {
+        cols as i32 * size.w + (cols as i32 - 1) * gap + pad * 2
     } else {
         200
     };
-    let main_h = preview_size.h + padding * 2;
-
-    let main_loc = Point::new(
-        (screen.w - main_w) / 2,
-        screen.h - main_h - bottom_margin - 36,
-    );
+    let main_h = rows as i32 * size.h + (rows as i32 - 1) * gap + pad * 2;
+    let main_loc = Point::new((screen.w - main_w) / 2, screen.h - main_h - 84);
     let main_rect = Rectangle::new(main_loc, Size::new(main_w, main_h));
 
-    let close_size = Size::new(20, 20);
-    let mut previews = Vec::with_capacity(count);
+    let previews = (0..visible)
+        .map(|i| {
+            let col = i % cols;
+            let row = i / cols;
+            let in_row = (visible - row * cols).min(cols);
+            let x_offset = ((cols - in_row) as i32 * (size.w + gap)) / 2;
 
-    for i in 0..count {
-        let card_x = main_loc.x + padding + (i as i32 * (preview_size.w + gap));
-        let card_y = main_loc.y + padding;
-        let main_rect = Rectangle::new(Point::new(card_x, card_y), preview_size);
-        let close_button = Rectangle::new(
-            Point::new(card_x + preview_size.w - close_size.w - 6, card_y + 6),
-            close_size,
-        );
-        let padding = 8;
-        let padding_top = 30;
-        let preview_rect = padded_custom(main_rect, padding_top, padding, padding, padding);
-        previews.push(StashPreview {
-            main_rect,
-            preview_rect,
-            close_button,
-        });
-    }
+            let x = main_loc.x + pad + x_offset + col as i32 * (size.w + gap);
+            let y = main_loc.y + pad + row as i32 * (size.h + gap);
+            let card = Rectangle::new(Point::new(x, y), size);
+
+            StashPreview {
+                main_rect: card,
+                preview_rect: padded_custom(card, 30, 8, 8, 8),
+                close_button: Rectangle::new(
+                    Point::new(x + size.w - close_size.w - 6, y + 6),
+                    close_size,
+                ),
+            }
+        })
+        .collect();
 
     let pill_size = Size::new(100, 28);
-    let pill_gap = 12;
-    let total_pills_w = pill_size.w * 2 + pill_gap;
-    let pills_x = (screen.w - total_pills_w) / 2;
+    let pills_x = (screen.w - (pill_size.w * 2 + 12)) / 2;
     let pills_y = main_rect.loc.y + main_rect.size.h + 10;
 
     StashLayout {
         main_rect,
         previews,
         restore_all: Rectangle::new(Point::new(pills_x, pills_y), pill_size),
-        close_all: Rectangle::new(
-            Point::new(pills_x + pill_size.w + pill_gap, pills_y),
-            pill_size,
-        ),
+        close_all: Rectangle::new(Point::new(pills_x + pill_size.w + 12, pills_y), pill_size),
     }
 }

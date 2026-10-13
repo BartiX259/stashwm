@@ -122,32 +122,30 @@ impl WMEngine {
                 WMState::StashOpened { mouse_area } => mouse_area,
                 _ => &StashArea::Outside,
             };
-            // Close buttons
-            for (i, win) in self.stashed_windows.iter().enumerate() {
-                if let Some(preview) = layout.previews.get(i) {
-                    let icon_rect =
-                        padded(preview.close_button, icon_padding(preview.close_button));
-                    let icon_buf =
-                        self.svg
-                            .render(Icon::Close, icon_rect.size, [1.0, 1.0, 1.0, 1.0]);
-                    push_memory_buffer(elements, renderer, &icon_buf, icon_rect.loc, scale);
+            // Close button for hovered preview
+            if let StashArea::Preview(win) | StashArea::PreviewClose(win) = mouse_area {
+                if let Some(idx) = self.stashed_windows.iter().position(|w| w == win) {
+                    if let Some(preview) = layout.previews.get(idx) {
+                        let icon_rect = padded(preview.close_button, icon_padding(preview.close_button));
+                        let icon_buf = self.svg.render(Icon::Close, icon_rect.size, [1.0, 1.0, 1.0, 1.0]);
+                        push_memory_buffer(elements, renderer, &icon_buf, icon_rect.loc, scale);
 
-                    let is_close_hov = *mouse_area == StashArea::PreviewClose(win.clone());
-                    if is_close_hov {
-                        let close_bg = self.rect.render(
-                            preview.close_button.size,
-                            4.0,
-                            [0.88, 0.16, 0.16, 0.95],
-                            0.0,
-                            [0.0, 0.0, 0.0, 0.0],
-                        );
-                        push_rendered_rect(
-                            elements,
-                            renderer,
-                            &close_bg,
-                            preview.close_button.loc,
-                            scale,
-                        );
+                        if matches!(mouse_area, StashArea::PreviewClose(_)) {
+                            let close_bg = self.rect.render(
+                                preview.close_button.size,
+                                4.0,
+                                [0.88, 0.16, 0.16, 0.95],
+                                0.0,
+                                [0.0, 0.0, 0.0, 0.0],
+                            );
+                            push_rendered_rect(
+                                elements,
+                                renderer,
+                                &close_bg,
+                                preview.close_button.loc,
+                                scale,
+                            );
+                        }
                     }
                 }
             }
