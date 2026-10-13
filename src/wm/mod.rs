@@ -220,15 +220,9 @@ impl WMEngine {
         let i1 = self.visible_windows.iter().position(|w| w == &w1);
         let i2 = self.visible_windows.iter().position(|w| w == &w2);
         if let (Some(i1), Some(i2)) = (i1, i2) {
-            let old_windows = self.visible_windows.clone();
-            let old_rects = self.visible_rects.clone();
             self.visible_windows.swap(i1, i2);
-            self.anim.sync_layout(
-                &old_windows,
-                &old_rects,
-                &self.visible_windows,
-                &self.visible_rects,
-            );
+            self.anim
+                .sync_layout(&self.visible_windows, &self.visible_rects);
             effects.push(BackendEffect::MapWindow {
                 window: self.visible_windows[i1].clone(),
                 loc: self.visible_rects[i1].loc,
@@ -352,15 +346,9 @@ impl WMEngine {
     }
 
     fn recompute_layout(&mut self, effects: &mut Vec<BackendEffect>) {
-        let old_windows = self.visible_windows.clone();
-        let old_rects = self.visible_rects.clone();
         self.visible_rects = master_slave_layout(self.screen_size, self.visible_windows.len());
-        self.anim.sync_layout(
-            &old_windows,
-            &old_rects,
-            &self.visible_windows,
-            &self.visible_rects,
-        );
+        self.anim
+            .sync_layout(&self.visible_windows, &self.visible_rects);
         for (win, rect) in self.visible_windows.iter().zip(self.visible_rects.iter()) {
             effects.push(BackendEffect::MapWindow {
                 window: win.clone(),

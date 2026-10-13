@@ -72,6 +72,7 @@ impl StashTransition {
 pub struct AnimationManager {
     window_transitions: Vec<(WindowElement, WindowTransition)>,
     exiting_transitions: Vec<(WindowElement, WindowTransition)>,
+    prev_layout: Vec<(WindowElement, Rectangle<i32, Logical>)>,
     stash_transition: Option<StashTransition>,
     stash_open: bool,
     window_duration: Duration,
@@ -89,6 +90,7 @@ impl AnimationManager {
         Self {
             window_transitions: Vec::new(),
             exiting_transitions: Vec::new(),
+            prev_layout: Vec::new(),
             stash_transition: None,
             stash_open: false,
             window_duration: Duration::from_millis(180),
@@ -96,48 +98,20 @@ impl AnimationManager {
         }
     }
 
-    pub fn set_origin(&mut self, win: WindowElement, origin: Rectangle<i32, Logical>) {
-        self.window_transitions.retain(|(w, _)| w != &win);
-        self.window_transitions.push((
-            win,
-            WindowTransition {
-                from: origin,
-                to: origin,
-                start_time: Instant::now(),
-                duration: self.window_duration,
-            },
-        ));
-    }
-
-    pub fn sync_layout(
-        &mut self,
-        old_windows: &[WindowElement],
-        old_rects: &[Rectangle<i32, Logical>],
-        new_windows: &[WindowElement],
-        new_rects: &[Rectangle<i32, Logical>],
-    ) {
+    pub fn sync_layout(&mut self, windows: &[WindowElement], targets: &[Rectangle<i32, Logical>]) {
         let now = Instant::now();
 
-        for (win, &target_rect) in new_windows.iter().zip(new_rects.iter()) {
-            let start_rect =
-                if let Some((_, trans)) = self.window_transitions.iter().find(|(w, _)| w == win) {
-                    trans.current_rect(now)
-                } else if let Some(old_pos) = old_windows.iter().position(|w| w == win) {
-                    old_rects.get(old_pos).copied().unwrap_or(target_rect)
-                } else {
-                    let inset_w = target_rect.size.w * 15 / 100;
-                    let inset_h = target_rect.size.h * 15 / 100;
-                    Rectangle::new(
-                        Point::new(
-                            target_rect.loc.x + inset_w / 2,
-                            target_rect.loc.y + inset_h / 2,
-                        ),
-                        Size::new(target_rect.size.w - inset_w, target_rect.size.h - inset_h),
-                    )
-                };
-
+        for (win, &target_rect) in windows.iter().zip(targets.iter()) {
+            let start_rect = if let Some((_, trans)) =
+                self.window_transitions.iter().find(|(w, _)| w == win)
+            {
+                trans.current_rect(now)
+            } else if let Some((_, prev_rect)) = self.prev_layout.iter().find(|(w, _)| w == win) {
+                *prev_rect
+            } else {
+                target_rect
+            };
             self.window_transitions.retain(|(w, _)| w != win);
-
             if start_rect != target_rect {
                 self.window_transitions.push((
                     win.clone(),
@@ -151,8 +125,12 @@ impl AnimationManager {
             }
         }
 
-        self.window_transitions
-            .retain(|(w, _)| new_windows.contains(w));
+        self.prev_layout.clear();
+        for (win, &rect) in windows.iter().zip(targets.iter()) {
+            self.prev_layout.push((win.clone(), rect));
+        }
+
+        self.window_transitions.retain(|(w, _)| windows.contains(w));
     }
 
     pub fn get_animating_rect(&mut self, win: &WindowElement) -> Option<Rectangle<i32, Logical>> {
@@ -169,6 +147,14 @@ impl AnimationManager {
 
     pub fn is_animating(&self, win: &WindowElement) -> bool {
         self.window_transitions.iter().any(|(w, _)| w == win)
+    }
+
+    pub fn set_origin(&mut self, win: WindowElement, origin: Rectangle<i32, Logical>) {
+        if let Some((_, r)) = self.prev_layout.iter_mut().find(|(w, _)| w == &win) {
+            *r = origin;
+        } else {
+            self.prev_layout.push((win, origin));
+        }
     }
 
     pub fn start_exiting(
