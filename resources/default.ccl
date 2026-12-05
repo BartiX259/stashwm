@@ -1,0 +1,27 @@
+/= Autostart Daemons
+/= start = spawn waybar
+
+
+/= Appearance
+outer-gap = 12
+inner-gap = 8
+border-width = 4
+focused-border = #33b3f2f2
+unfocused-border = #ffffff1f
+
+
+/= Keybindings
+super+return = spawn alacritty
+super+d = spawn fuzzel
+super+q = close
+super+s = toggle-stash
+super+m = maximize
+
+super+shift+e = quit
+
+/= Media & Function Keys
++xf86audioraisevolume = spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+
++xf86audiolowervolume = spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
++xf86audiomute = spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
++print = spawn grim
+

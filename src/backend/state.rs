@@ -286,6 +286,28 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             }
         }
     }
+
+    pub fn sync_wm_output_size(&mut self) {
+        let mut min_w = i32::MAX;
+        let mut min_h = i32::MAX;
+        let mut found = false;
+
+        for output in self.space.outputs() {
+            if let Some(mode) = output.current_mode() {
+                let scale = output.current_scale().fractional_scale();
+                let size = mode.size.to_f64().to_logical(scale).to_i32_round();
+                min_w = min_w.min(size.w);
+                min_h = min_h.min(size.h);
+                found = true;
+            }
+        }
+
+        if found {
+            self.dispatch_wm(crate::protocol::BackendEvent::ScreenResized(
+                smithay::utils::Size::from((min_w, min_h)),
+            ));
+        }
+    }
 }
 
 impl<BackendData: Backend> DataDeviceHandler for AnvilState<BackendData> {

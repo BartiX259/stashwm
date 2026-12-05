@@ -45,6 +45,7 @@ impl TextRenderer {
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/noto/NotoSans-Regular.ttf",
             "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf",
         ];
 
         let font = system_paths

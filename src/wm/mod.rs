@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod animation;
+pub mod config;
 pub mod keyboard;
 pub mod layout;
 pub mod mouse;
@@ -12,6 +13,7 @@ pub mod text;
 use crate::protocol::*;
 use crate::wm::actions::WMAction;
 use crate::wm::animation::AnimationManager;
+use crate::wm::config::WMConfig;
 use crate::wm::rect::RectRenderer;
 use crate::wm::svg::SvgRenderer;
 use crate::wm::text::TextRenderer;
@@ -19,6 +21,20 @@ use crate::{backend::shell::WindowElement, wm::rebound::Edge};
 use layout::*;
 use rebound::Rebound;
 use smithay::utils::{Logical, Point, Rectangle, Size};
+
+use smithay::input::keyboard::ModifiersState;
+use xkbcommon::xkb::keysyms;
+
+use std::path::PathBuf;
+
+fn get_config_path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+
+    Some(base.join("stashwm").join("config.ccl"))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum StashArea {
@@ -59,6 +75,7 @@ pub struct WMEngine {
     pub visible_rects: Vec<Rectangle<i32, Logical>>,
     pub stashed_windows: Vec<WindowElement>,
     pub state: WMState,
+    pub config: WMConfig,
     pub text: TextRenderer,
     pub svg: SvgRenderer,
     pub rect: RectRenderer,
@@ -69,6 +86,39 @@ pub struct WMEngine {
 
 impl WMEngine {
     pub fn new(screen_size: Size<i32, Logical>) -> Self {
+        let mut config = WMConfig::new();
+        let mut loaded = false;
+
+        if let Some(path) = get_config_path() {
+            // Auto create config on first boot
+            if !path.exists() {
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                let _ = std::fs::write(&path, include_str!("../../resources/default.ccl"));
+                tracing::info!("Created default config at: {:?}", path);
+            }
+            // Parse the file on disk
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                config.parse(&content);
+                loaded = true;
+            }
+        }
+        if !loaded {
+            tracing::warn!("Couldn't load config file.");
+        }
+
+        if config.keybinds.is_empty() {
+            tracing::warn!("Keybinds map is empty, super+shift+e to exit.");
+            let mut mods = ModifiersState::default();
+            mods.logo = true;
+            mods.shift = true;
+            config
+                .keybinds
+                .insert((mods, keysyms::KEY_E.into()), WMAction::Quit);
+        }
+        tracing::info!("Config:\n {:?}", config);
+
         Self {
             screen_size,
             visible_windows: Vec::new(),
@@ -77,6 +127,7 @@ impl WMEngine {
             state: WMState::Normal {
                 active_window: None,
             },
+            config,
             text: TextRenderer::new(),
             svg: SvgRenderer::new(),
             rect: RectRenderer::new(),
@@ -90,6 +141,12 @@ impl WMEngine {
         let mut effects = Vec::new();
 
         match event {
+            BackendEvent::Initialized => {
+                for action in std::mem::take(&mut self.config.start_actions) {
+                    self.execute_action(action, &mut effects);
+                }
+                EventResult::forwarded(effects)
+            }
             BackendEvent::ScreenResized(size) => {
                 self.screen_size = size;
                 self.recompute_layout(&mut effects);

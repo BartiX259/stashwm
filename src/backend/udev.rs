@@ -19,6 +19,7 @@ use crate::backend::{
     shell::WindowRenderElement,
     state::{DndIcon, SurfaceDmabufFeedback},
 };
+use crate::protocol::BackendEvent;
 #[cfg(feature = "renderer_sync")]
 use smithay::backend::drm::compositor::PrimaryPlaneElement;
 #[cfg(feature = "egl")]
@@ -556,6 +557,8 @@ pub fn run_udev() {
     #[cfg(feature = "libei")]
     crate::backend::libei::listen_eis(&event_loop.handle());
 
+    state.dispatch_wm(BackendEvent::Initialized);
+
     /*
      * And run our loop
      */
@@ -1040,10 +1043,11 @@ impl AnvilState<UdevData> {
             );
             let global = output.create_global::<AnvilState<UdevData>>(&self.display_handle);
 
-            let x = self.space.outputs().fold(0, |acc, o| {
-                acc + self.space.output_geometry(o).unwrap().size.w
-            });
-            let position = (x, 0).into();
+            // let x = self.space.outputs().fold(0, |acc, o| {
+            //     acc + self.space.output_geometry(o).unwrap().size.w
+            // });
+            // let position = (x, 0).into();
+            let position = (0, 0).into();
 
             output.set_preferred(wl_mode);
             output.change_current_state(Some(wl_mode), None, None, Some(position));
@@ -1140,6 +1144,8 @@ impl AnvilState<UdevData> {
 
             device.surfaces.insert(crtc, surface);
 
+            self.sync_wm_output_size();
+
             // kick-off rendering
             self.handle.insert_idle(move |state| {
                 state.render_surface(node, crtc, state.clock.now());
@@ -1188,6 +1194,7 @@ impl AnvilState<UdevData> {
             // Instead we just use black to "simulate" a modeset :)
             &DrmOutputRenderElements::default(),
         );
+        self.sync_wm_output_size();
     }
 
     fn device_changed(&mut self, node: DrmNode) {

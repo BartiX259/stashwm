@@ -232,6 +232,9 @@ pub fn run_winit() {
     #[cfg(feature = "xwayland")]
     state.start_xwayland();
 
+    state.sync_wm_output_size();
+    state.dispatch_wm(BackendEvent::Initialized);
+
     info!("Initialization completed, starting the main loop.");
 
     let mut pointer_element = PointerElement::default();
@@ -248,7 +251,7 @@ pub fn run_winit() {
                 };
                 output.change_current_state(Some(mode), None, None, None);
                 output.set_preferred(mode);
-                state.dispatch_wm(BackendEvent::ScreenResized(size.to_logical(1)));
+                state.sync_wm_output_size();
             }
             WinitEvent::Input(event) => state.process_input_event_windowed(event, OUTPUT_NAME),
             _ => (),

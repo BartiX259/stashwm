@@ -8,6 +8,7 @@ use crate::backend::{
     render::*,
     state::{AnvilState, Backend, take_presentation_feedback, update_primary_scanout_output},
 };
+use crate::protocol::BackendEvent;
 #[cfg(feature = "egl")]
 use smithay::backend::renderer::ImportEgl;
 #[cfg(feature = "debug")]
@@ -273,6 +274,8 @@ pub fn run_x11() {
         .update_formats(state.backend_data.renderer.shm_formats());
     state.space.map_output(&output, (0, 0));
 
+    state.sync_wm_output_size();
+
     let output_clone = output.clone();
     event_loop
         .handle()
@@ -295,7 +298,7 @@ pub fn run_x11() {
                     &mut data.space,
                     data.pointer.current_location(),
                 );
-
+                data.sync_wm_output_size();
                 data.backend_data.render = true;
             }
             X11Event::PresentCompleted { .. } | X11Event::Refresh { .. } => {
@@ -311,6 +314,8 @@ pub fn run_x11() {
 
     #[cfg(feature = "xwayland")]
     state.start_xwayland();
+
+    state.dispatch_wm(BackendEvent::Initialized);
 
     info!("Initialization completed, starting the main loop.");
 

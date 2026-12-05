@@ -6,6 +6,7 @@ use smithay::{
 use std::time::Instant;
 
 pub enum BackendEvent {
+    Initialized,
     ScreenResized(Size<i32, Logical>),
     WindowCreated(WindowElement),
     WindowDestroyed(WindowElement),
