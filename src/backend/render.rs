@@ -19,6 +19,7 @@ use smithay::{
     output::Output,
     utils::{Point, Rectangle, Size},
 };
+use smithay::{desktop::layer_map_for_output, wayland::shell::wlr_layer::Layer as WlrLayer};
 
 #[cfg(feature = "debug")]
 use crate::backend::drawing::FpsElement;
@@ -182,6 +183,34 @@ where
             .map(OutputRenderElements::from)
             .collect::<Vec<_>>();
 
+        let scale = output.current_scale().fractional_scale().into();
+        let layer_map = layer_map_for_output(output);
+        let output_geo = space.output_geometry(output).unwrap();
+
+        let push_layers =
+            |layer_type: WlrLayer,
+             renderer: &mut R,
+             out: &mut Vec<OutputRenderElements<R, WindowRenderElement<R>>>| {
+                for layer in layer_map.layers_on(layer_type).rev() {
+                    if let Some(geo) = layer_map.layer_geometry(layer) {
+                        let elements: Vec<WaylandSurfaceRenderElement<R>> =
+                            AsRenderElements::<R>::render_elements(
+                                layer,
+                                renderer,
+                                geo.loc.to_physical_precise_round(scale),
+                                scale,
+                                1.0,
+                            );
+                        out.extend(elements.into_iter().map(|e| {
+                            OutputRenderElements::Custom(CustomRenderElements::Surface(e))
+                        }));
+                    }
+                }
+            };
+
+        push_layers(WlrLayer::Overlay, renderer, &mut output_render_elements);
+        push_layers(WlrLayer::Top, renderer, &mut output_render_elements);
+
         wm.render_overlays(renderer, output, &mut output_render_elements);
 
         // let space_elements = smithay::desktop::space::space_render_elements::<_, WindowElement, _>(
@@ -191,10 +220,9 @@ where
         //     1.0,
         // )
         // .expect("output without mode?");
+        // output_render_elements.extend(space_elements.into_iter().map(OutputRenderElements::Space));
 
         // Only draw windows if they're not animating
-        let scale = output.current_scale().fractional_scale().into();
-        let output_geo = space.output_geometry(output).unwrap();
         for window in space.elements() {
             if wm.anim.is_animating(window) {
                 continue;
@@ -219,6 +247,8 @@ where
                 }
             }
         }
+        push_layers(WlrLayer::Bottom, renderer, &mut output_render_elements);
+        push_layers(WlrLayer::Background, renderer, &mut output_render_elements);
 
         (output_render_elements, CLEAR_COLOR)
     }
