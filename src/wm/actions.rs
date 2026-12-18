@@ -4,16 +4,17 @@ pub enum WMAction {
     Close,
     Minimize,
     Maximize,
-
     // Layout commands
     SwapMaster,
     FocusMaster,
-
+    FocusNext,
+    FocusPrev,
+    SwapNext,
+    SwapPrev,
     // Stash commands
     ToggleStash,
     RestoreAll,
     CloseAll,
-
     // General
     Spawn(String),
     Quit,

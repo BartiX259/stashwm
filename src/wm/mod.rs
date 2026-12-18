@@ -212,8 +212,41 @@ impl WMEngine {
                     self.maximize_window(window, effects);
                 }
             }
-            WMAction::SwapMaster => todo!(),
-            WMAction::FocusMaster => todo!(),
+            WMAction::SwapMaster => {
+                if let Some(cur) = self.get_current_window() {
+                    let idx = if self.visible_windows.first() == Some(&cur) {
+                        1
+                    } else {
+                        0
+                    };
+                    if let Some(target) = self.visible_windows.get(idx).cloned() {
+                        self.swap_windows(cur.clone(), target, effects);
+                        self.move_cursor_to_window(cur, effects);
+                    }
+                }
+            }
+            WMAction::FocusMaster => {
+                if let Some(master) = self.visible_windows.first().cloned() {
+                    self.move_cursor_to_window(master, effects);
+                }
+            }
+            WMAction::FocusNext | WMAction::FocusPrev => {
+                let offset = if action == WMAction::FocusNext { 1 } else { -1 };
+                if let Some(target) = self.get_neighbor(offset) {
+                    self.move_cursor_to_window(target, effects);
+                }
+            }
+            WMAction::SwapNext | WMAction::SwapPrev => {
+                let offset = if action == WMAction::SwapNext { 1 } else { -1 };
+                if let (Some(cur), Some(target)) =
+                    (self.get_current_window(), self.get_neighbor(offset))
+                {
+                    if cur != target {
+                        self.swap_windows(cur.clone(), target, effects);
+                        self.move_cursor_to_window(cur, effects);
+                    }
+                }
+            }
             WMAction::ToggleStash => self.toggle_stash(effects),
             WMAction::RestoreAll => self.restore_all_stashed(effects),
             WMAction::CloseAll => self.close_all_stashed(effects),
@@ -445,6 +478,19 @@ impl WMEngine {
             WMState::WindowSelected { window, .. } => Some(window.clone()),
             WMState::StashOpened { .. } => None,
         }
+    }
+
+    fn get_neighbor(&self, offset: isize) -> Option<WindowElement> {
+        let len = self.visible_windows.len();
+        if len == 0 {
+            return None;
+        }
+        let idx = self
+            .get_current_window()
+            .and_then(|cur| self.visible_windows.iter().position(|w| w == &cur))
+            .map(|i| (i as isize + offset).rem_euclid(len as isize) as usize)
+            .unwrap_or(0);
+        self.visible_windows.get(idx).cloned()
     }
 
     fn recompute_layout(&mut self, effects: &mut Vec<BackendEffect>) {
