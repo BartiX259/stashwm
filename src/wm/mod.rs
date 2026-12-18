@@ -448,7 +448,8 @@ impl WMEngine {
     }
 
     fn recompute_layout(&mut self, effects: &mut Vec<BackendEffect>) {
-        self.visible_rects = master_slave_layout(self.screen_size, self.visible_windows.len());
+        self.visible_rects =
+            master_slave_layout(self.screen_size, self.visible_windows.len(), &self.config);
         self.anim
             .sync_layout(&self.visible_windows, &self.visible_rects);
         for (win, rect) in self.visible_windows.iter().zip(self.visible_rects.iter()) {

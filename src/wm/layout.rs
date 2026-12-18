@@ -1,8 +1,9 @@
+use crate::wm::config::WMConfig;
+
 use super::ActionButton;
 use smithay::utils::{Logical, Point, Rectangle, Size};
 
 pub const PREVIEW_SIZE: (i32, i32) = (300, 200);
-pub const OUTLINE_WIDTH: i32 = 4;
 
 pub fn padded(rect: Rectangle<i32, Logical>, pad: i32) -> Rectangle<i32, Logical> {
     padded_custom(rect, pad, pad, pad, pad)
@@ -39,19 +40,20 @@ pub fn icon_padding(rect: Rectangle<i32, Logical>) -> i32 {
 pub fn master_slave_layout(
     screen: Size<i32, Logical>,
     count: usize,
+    config: &WMConfig,
 ) -> Vec<Rectangle<i32, Logical>> {
     if count == 0 {
         return Vec::new();
     }
-    let outer_gap = 8 + OUTLINE_WIDTH;
-    let mut inner_gap = 0;
+    let outer_gap = config.outer_gap + config.border_width;
+    let mut inner_gap = config.inner_gap;
     inner_gap = if inner_gap == 0 {
-        OUTLINE_WIDTH
+        config.border_width
     } else {
-        inner_gap + OUTLINE_WIDTH * 2
+        inner_gap + config.border_width * 2
     };
     if count == 1 {
-        return vec![padded(Rectangle::from_size(screen), outer_gap)];
+        return vec![padded(Rectangle::from_size(screen), config.outer_gap)];
     }
 
     let mut result = Vec::with_capacity(count);

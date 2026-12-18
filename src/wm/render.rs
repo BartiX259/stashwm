@@ -41,7 +41,13 @@ impl WMEngine {
                         .get_animating_rect(window)
                         .or(self.get_window_geometry(window));
                     if let Some(r) = rect {
-                        push_outline_rect(elements, r, scale, OUTLINE_WIDTH, [0.1, 0.9, 0.9, 1.0]);
+                        push_outline_rect(
+                            elements,
+                            r,
+                            scale,
+                            self.config.border_width,
+                            self.config.focused_border,
+                        );
                     }
                 }
             }
@@ -103,7 +109,7 @@ impl WMEngine {
                             elements,
                             target_rect,
                             scale,
-                            OUTLINE_WIDTH,
+                            self.config.border_width,
                             [0.2, 0.8, 0.5, 0.9],
                         );
                     }
@@ -126,8 +132,11 @@ impl WMEngine {
             if let StashArea::Preview(win) | StashArea::PreviewClose(win) = mouse_area {
                 if let Some(idx) = self.stashed_windows.iter().position(|w| w == win) {
                     if let Some(preview) = layout.previews.get(idx) {
-                        let icon_rect = padded(preview.close_button, icon_padding(preview.close_button));
-                        let icon_buf = self.svg.render(Icon::Close, icon_rect.size, [1.0, 1.0, 1.0, 1.0]);
+                        let icon_rect =
+                            padded(preview.close_button, icon_padding(preview.close_button));
+                        let icon_buf =
+                            self.svg
+                                .render(Icon::Close, icon_rect.size, [1.0, 1.0, 1.0, 1.0]);
                         push_memory_buffer(elements, renderer, &icon_buf, icon_rect.loc, scale);
 
                         if matches!(mouse_area, StashArea::PreviewClose(_)) {
@@ -260,10 +269,10 @@ impl WMEngine {
         }
 
         // for rect in &self.visible_rects {
-        //     push_outline_rect(elements, *rect, scale, OUTLINE_WIDTH, [0.4, 0.4, 0.4, 1.0]);
+        //     push_outline_rect(elements, *rect, scale, self.config.border_width, [0.4, 0.4, 0.4, 1.0]);
         // }
 
-        // Outlines and animations
+        // Animations and inactive outlines
         let constrain_behavior = ConstrainBehavior {
             reference: ConstrainReference::Geometry,
             behavior: ConstrainScaleBehavior::Stretch,
@@ -284,8 +293,13 @@ impl WMEngine {
                 elements.extend(preview_elements.map(OutputRenderElements::Preview));
             }
             if let Some(rect) = animating_rect.or(self.get_window_geometry(window)) {
-                let border_color = [0.4, 0.4, 0.4, 1.0];
-                push_outline_rect(elements, rect, scale, OUTLINE_WIDTH, border_color);
+                push_outline_rect(
+                    elements,
+                    rect,
+                    scale,
+                    self.config.border_width,
+                    self.config.unfocused_border,
+                );
             }
         }
         for (win, render_rect) in self.anim.get_exiting_rects() {
@@ -303,7 +317,7 @@ impl WMEngine {
                 elements,
                 render_rect,
                 scale,
-                OUTLINE_WIDTH,
+                self.config.border_width,
                 [0.4, 0.4, 0.4, 0.8],
             );
         }
