@@ -53,12 +53,13 @@ pub fn master_slave_layout(
         inner_gap + config.border_width * 2
     };
     if count == 1 {
-        return vec![padded(Rectangle::from_size(screen), config.outer_gap)];
+        return vec![padded(Rectangle::from_size(screen), outer_gap)];
     }
 
     let mut result = Vec::with_capacity(count);
 
-    let master_w = (screen.w - outer_gap * 2 - inner_gap) / 2;
+    let usable_w = screen.w - outer_gap * 2 - inner_gap;
+    let master_w = ((usable_w as f32) * config.master_ratio).round() as i32;
     let stack_x = outer_gap + inner_gap + master_w;
     let stack_w = screen.w - stack_x - outer_gap;
 

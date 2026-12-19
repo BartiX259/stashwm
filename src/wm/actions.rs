@@ -11,11 +11,13 @@ pub enum WMAction {
     FocusPrev,
     SwapNext,
     SwapPrev,
+    AdjustMasterRatio(f32),
     // Stash commands
     ToggleStash,
     RestoreAll,
     CloseAll,
     // General
     Spawn(String),
+    ReloadConfig,
     Quit,
 }

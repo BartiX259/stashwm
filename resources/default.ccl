@@ -6,6 +6,7 @@
 outer-gap = 12
 inner-gap = 8
 border-width = 4
+master-ratio = 0.5
 focused-border = #33b3f2f2
 unfocused-border = #ffffff1f
 
@@ -23,7 +24,10 @@ super+space = focus-master
 super+shift+j = swap-next
 super+shift+k = swap-prev
 super+shift+space = swap-master
+super+h = resize-master -0.05
+super+l = resize-master 0.05
 
+super+shift+r = reload-config
 super+shift+e = quit
 
 /= Media & Function Keys

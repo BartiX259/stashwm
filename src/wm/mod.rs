@@ -36,6 +36,42 @@ fn get_config_path() -> Option<PathBuf> {
     Some(base.join("stashwm").join("config.ccl"))
 }
 
+fn load_config() -> WMConfig {
+    let mut config = WMConfig::new();
+    let mut loaded = false;
+
+    if let Some(path) = get_config_path() {
+        // Auto create config on first boot
+        if !path.exists() {
+            if let Some(parent) = path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&path, include_str!("../../resources/default.ccl"));
+            tracing::info!("Created default config at: {:?}", path);
+        }
+        // Parse the file on disk
+        if let Ok(content) = std::fs::read_to_string(&path) {
+            config.parse(&content);
+            loaded = true;
+        }
+    }
+    if !loaded {
+        tracing::warn!("Couldn't load config file.");
+    }
+
+    if config.keybinds.is_empty() {
+        tracing::warn!("Keybinds map is empty, super+shift+e to exit.");
+        let mut mods = ModifiersState::default();
+        mods.logo = true;
+        mods.shift = true;
+        config
+            .keybinds
+            .insert((mods, keysyms::KEY_E.into()), WMAction::Quit);
+    }
+
+    config
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum StashArea {
     Outside,
@@ -86,37 +122,7 @@ pub struct WMEngine {
 
 impl WMEngine {
     pub fn new(screen_size: Size<i32, Logical>) -> Self {
-        let mut config = WMConfig::new();
-        let mut loaded = false;
-
-        if let Some(path) = get_config_path() {
-            // Auto create config on first boot
-            if !path.exists() {
-                if let Some(parent) = path.parent() {
-                    let _ = std::fs::create_dir_all(parent);
-                }
-                let _ = std::fs::write(&path, include_str!("../../resources/default.ccl"));
-                tracing::info!("Created default config at: {:?}", path);
-            }
-            // Parse the file on disk
-            if let Ok(content) = std::fs::read_to_string(&path) {
-                config.parse(&content);
-                loaded = true;
-            }
-        }
-        if !loaded {
-            tracing::warn!("Couldn't load config file.");
-        }
-
-        if config.keybinds.is_empty() {
-            tracing::warn!("Keybinds map is empty, super+shift+e to exit.");
-            let mut mods = ModifiersState::default();
-            mods.logo = true;
-            mods.shift = true;
-            config
-                .keybinds
-                .insert((mods, keysyms::KEY_E.into()), WMAction::Quit);
-        }
+        let config = load_config();
         tracing::info!("Config:\n {:?}", config);
 
         Self {
@@ -247,10 +253,20 @@ impl WMEngine {
                     }
                 }
             }
+            WMAction::AdjustMasterRatio(delta) => {
+                self.config.master_ratio = (self.config.master_ratio + delta).clamp(0.1, 0.9);
+                if self.visible_windows.len() > 1 {
+                    self.recompute_layout(effects);
+                }
+            }
             WMAction::ToggleStash => self.toggle_stash(effects),
             WMAction::RestoreAll => self.restore_all_stashed(effects),
             WMAction::CloseAll => self.close_all_stashed(effects),
             WMAction::Spawn(command) => self.spawn_command(command, effects),
+            WMAction::ReloadConfig => {
+                self.config = load_config();
+                self.recompute_layout(effects);
+            }
             WMAction::Quit => todo!(),
         }
     }
