@@ -214,11 +214,7 @@ impl WMEngine {
             }
             WMAction::SwapMaster => {
                 if let Some(cur) = self.get_current_window() {
-                    let idx = if self.visible_windows.first() == Some(&cur) {
-                        1
-                    } else {
-                        0
-                    };
+                    let idx = if self.visible_windows.first() == Some(&cur) { 1 } else { 0 };
                     if let Some(target) = self.visible_windows.get(idx).cloned() {
                         self.swap_windows(cur.clone(), target, effects);
                         self.move_cursor_to_window(cur, effects);
@@ -227,13 +223,17 @@ impl WMEngine {
             }
             WMAction::FocusMaster => {
                 if let Some(master) = self.visible_windows.first().cloned() {
-                    self.move_cursor_to_window(master, effects);
+                    if self.get_current_window().as_ref() != Some(&master) {
+                        self.move_cursor_to_window(master, effects);
+                    }
                 }
             }
             WMAction::FocusNext | WMAction::FocusPrev => {
                 let offset = if action == WMAction::FocusNext { 1 } else { -1 };
                 if let Some(target) = self.get_neighbor(offset) {
-                    self.move_cursor_to_window(target, effects);
+                    if self.get_current_window().as_ref() != Some(&target) {
+                        self.move_cursor_to_window(target, effects);
+                    }
                 }
             }
             WMAction::SwapNext | WMAction::SwapPrev => {

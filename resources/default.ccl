@@ -17,6 +17,13 @@ super+q = close
 super+s = toggle-stash
 super+m = maximize
 
+super+j = focus-next
+super+k = focus-prev
+super+space = focus-master
+super+shift+j = swap-next
+super+shift+k = swap-prev
+super+shift+space = swap-master
+
 super+shift+e = quit
 
 /= Media & Function Keys
@@ -24,4 +31,3 @@ super+shift+e = quit
 +xf86audiolowervolume = spawn wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 +xf86audiomute = spawn wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 +print = spawn grim
-
